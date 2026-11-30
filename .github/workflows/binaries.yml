@@ -1,0 +1,22 @@
+name: binaries
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+jobs:
+  binaries:
+    runs-on: ubuntu-latest
+    container: toxchat/toktok-stack:haskell
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build binaries
+        run: stack build --copy-bins
+      - name: Upload binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: binaries
+          path: /github/home/.local/bin
+          if-no-files-found: error
