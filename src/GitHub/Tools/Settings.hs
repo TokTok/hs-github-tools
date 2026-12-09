@@ -7,41 +7,45 @@ module GitHub.Tools.Settings
   , validateSettings
   ) where
 
-import           Control.Exception               (SomeException, try)
-import           Control.Monad                   (forM_, unless, when)
-import           Data.Aeson                      (FromJSON,
-                                                  Value (Array, Null, Object, String),
-                                                  encode, toJSON)
-import qualified Data.Aeson.Key                  as AK
-import qualified Data.Aeson.KeyMap               as KeyMap
-import qualified Data.ByteString.Lazy.Char8      as LBS
-import           Data.HashMap.Strict             (HashMap)
-import qualified Data.HashMap.Strict             as HashMap
-import           Data.List                       (isPrefixOf, nub, sortOn, (\\))
-import           Data.Maybe                      (fromMaybe, isNothing,
-                                                  mapMaybe)
-import           Data.Text                       (Text)
-import qualified Data.Text                       as Text
-import qualified Data.Vector                     as V
+import           Control.Exception                 (SomeException, try)
+import           Control.Monad                     (forM_, unless, when)
+import           Data.Aeson                        (FromJSON,
+                                                    Value (Array, Null, Object, String),
+                                                    encode, toJSON)
+import qualified Data.Aeson.Key                    as AK
+import qualified Data.Aeson.KeyMap                 as KeyMap
+import qualified Data.ByteString.Lazy.Char8        as LBS
+import           Data.HashMap.Strict               (HashMap)
+import qualified Data.HashMap.Strict               as HashMap
+import           Data.List                         (isPrefixOf, nub, sortOn,
+                                                    (\\))
+import           Data.Maybe                        (fromMaybe, isNothing,
+                                                    mapMaybe)
+import           Data.Text                         (Text)
+import qualified Data.Text                         as Text
+import qualified Data.Vector                       as V
 import qualified GitHub
-import           GitHub.Data.Request             (MediaType (..))
-import qualified GitHub.Paths.Orgs               as Orgs
-import qualified GitHub.Paths.Orgs.Teams         as Teams
-import qualified GitHub.Paths.Orgs.Teams.Members as Members
-import qualified GitHub.Paths.Repos              as Repos
-import qualified GitHub.Paths.Repos.Branches     as Branches
-import qualified GitHub.Paths.Repos.Labels       as Labels
-import qualified GitHub.Paths.Repos.Rulesets     as Rulesets
-import           GitHub.Tools.Requests           (mutate, mutate_, removeNulls,
-                                                  request)
-import           GitHub.Types.Base.User          (User (..))
-import           GitHub.Types.Settings           (Label (Label, labelName),
-                                                  OrgSettings (..),
-                                                  RepoSettings (..),
-                                                  Ruleset (..), Team (..),
-                                                  TeamMembership (..))
-import           Network.HTTP.Client             (Manager, newManager)
-import           Network.HTTP.Client.TLS         (tlsManagerSettings)
+import           GitHub.Data.Request               (MediaType (..))
+import qualified GitHub.Paths.Orgs                 as Orgs
+import qualified GitHub.Paths.Orgs.ActionsPolicies as ActionsPolicies
+import qualified GitHub.Paths.Orgs.Teams           as Teams
+import qualified GitHub.Paths.Orgs.Teams.Members   as Members
+import qualified GitHub.Paths.Repos                as Repos
+import qualified GitHub.Paths.Repos.Branches       as Branches
+import qualified GitHub.Paths.Repos.Labels         as Labels
+import qualified GitHub.Paths.Repos.Rulesets       as Rulesets
+import           GitHub.Tools.Requests             (mutate, mutate_,
+                                                    removeNulls, request)
+import           GitHub.Types.Base.User            (User (..))
+import           GitHub.Types.Settings             (ActionsPolicies (..),
+                                                    ActionsPolicy (..),
+                                                    Label (Label, labelName),
+                                                    OrgSettings (..),
+                                                    RepoSettings (..),
+                                                    Ruleset (..), Team (..),
+                                                    TeamMembership (..))
+import           Network.HTTP.Client               (Manager, newManager)
+import           Network.HTTP.Client.TLS           (tlsManagerSettings)
 
 delete :: Bool
 delete = False
@@ -155,6 +159,24 @@ syncOrgSettings dry auth mgr OrgSettings{..} = do
     else report dry auth mgr ("org " <> Text.unpack orgSettingsLogin)
            (Orgs.editOrgR orgSettingsLogin orgSettingsEditOrg)
   syncOrgTeams dry auth mgr orgSettingsLogin orgSettingsTeams
+  syncOrgActionsPolicies dry auth mgr orgSettingsLogin orgSettingsActionsPolicies
+
+
+syncOrgActionsPolicies :: Bool -> GitHub.Auth -> Manager -> Text -> Maybe (HashMap Text ActionsPolicy) -> IO ()
+syncOrgActionsPolicies dry auth mgr orgLogin orgPolicies = do
+  policies <- actionsPoliciesPolicies <$> request (Just auth) mgr (ActionsPolicies.getPoliciesR orgLogin)
+  forM_ (maybe [] each orgPolicies) $ \(name, policy) -> do
+    let namedPolicy = toJSON policy{actionsPolicyName = Just name}
+        hdr = "actions policy " <> Text.unpack orgLogin <> "/" <> Text.unpack name
+    case V.find ((Just name ==) . actionsPolicyName) policies >>= actionsPolicyId of
+      Just pId
+        | dry -> do
+            current <- fetchOrNull auth mgr (ActionsPolicies.getPolicyR orgLogin pId)
+            printDiff hdr (diffV "" current (removeNulls namedPolicy))
+        | otherwise -> mutate auth mgr (ActionsPolicies.updatePolicyR orgLogin pId namedPolicy) >> return ()
+      Nothing
+        | dry       -> putStrLn $ green $ "+ would create " <> hdr
+        | otherwise -> mutate auth mgr (ActionsPolicies.addPolicyR orgLogin namedPolicy) >> return ()
 
 
 syncOrgTeams :: Bool -> GitHub.Auth -> Manager -> Text -> HashMap Text Team -> IO ()

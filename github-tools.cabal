@@ -19,9 +19,10 @@ source-repository head
 
 library
   exposed-modules:
-    GitHub.Paths.Orgs.Teams.Members
-    GitHub.Paths.Orgs.Teams
     GitHub.Paths.Orgs
+    GitHub.Paths.Orgs.ActionsPolicies
+    GitHub.Paths.Orgs.Teams
+    GitHub.Paths.Orgs.Teams.Members
     GitHub.Paths.Repos
     GitHub.Paths.Repos.Branches
     GitHub.Paths.Repos.Labels
