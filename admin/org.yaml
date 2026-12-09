@@ -129,3 +129,25 @@ teams:
       toktok-releaser: member
       zoff99: member
       zugz: member
+
+# GitHub blocks pull_request_target in public repositories without policy.
+actionsPolicies:
+  "Checks and drafts on pull requests":
+    enforcement: active
+    conditions:
+      repository_name:
+        include: ["~ALL"]
+        exclude: []
+      workflow_path:
+        include:
+          - ".github/workflows/checks.yml"
+          - ".github/workflows/draft.yml"
+        exclude: []
+    rules:
+      - type: restrict_action_events
+        parameters:
+          allowed_events:
+            - pull_request
+            - pull_request_target
+            - push
+            - workflow_dispatch

@@ -1,6 +1,8 @@
 {-# LANGUAGE TemplateHaskell #-}
 module GitHub.Types.Settings
-  ( Label (..)
+  ( ActionsPolicy (..)
+  , ActionsPolicies (..)
+  , Label (..)
   , Ruleset (..)
   , RepoSettings (..)
   , Team (..)
@@ -9,10 +11,11 @@ module GitHub.Types.Settings
   ) where
 
 import           Data.Aeson          (Value)
-import           Data.Aeson.TH       (Options (fieldLabelModifier),
+import           Data.Aeson.TH       (Options (fieldLabelModifier, omitNothingFields),
                                       defaultOptions, deriveJSON)
 import           Data.HashMap.Strict (HashMap)
 import           Data.Text           (Text)
+import           Data.Vector         (Vector)
 import           Text.Casing         (camel, quietSnake)
 
 data Label = Label
@@ -66,10 +69,30 @@ newtype TeamMembership = TeamMembership
   } deriving (Show)
 $(deriveJSON defaultOptions{fieldLabelModifier = quietSnake . drop (length "TeamMembership")} ''TeamMembership)
 
+-- | https://docs.github.com/en/rest/actions/policies
+data ActionsPolicy = ActionsPolicy
+  { actionsPolicyId          :: Maybe Int
+  , actionsPolicyName        :: Maybe Text
+  , actionsPolicyEnforcement :: Text
+  , actionsPolicyConditions  :: Maybe (HashMap Text Value)
+  , actionsPolicyRules       :: Maybe [HashMap Text Value]
+  } deriving (Show)
+-- The API refuses nulls, but needs empty lists: @workflow_path@ has a required
+-- @exclude@.
+$(deriveJSON defaultOptions{fieldLabelModifier = quietSnake . drop (length "ActionsPolicy"), omitNothingFields = True} ''ActionsPolicy)
+
+-- | An org's Actions policies, as the list request gives them.
+data ActionsPolicies = ActionsPolicies
+  { actionsPoliciesTotalCount :: Int
+  , actionsPoliciesPolicies   :: Vector ActionsPolicy
+  } deriving (Show)
+$(deriveJSON defaultOptions{fieldLabelModifier = quietSnake . drop (length "ActionsPolicies")} ''ActionsPolicies)
+
 data OrgSettings = OrgSettings
-  { orgSettingsEditOrg :: Value
+  { orgSettingsEditOrg         :: Value
     -- ^ https://docs.github.com/en/rest/orgs/orgs?apiVersion=2022-11-28#update-an-organization
-  , orgSettingsLogin   :: Text
-  , orgSettingsTeams   :: HashMap Text Team
+  , orgSettingsLogin           :: Text
+  , orgSettingsTeams           :: HashMap Text Team
+  , orgSettingsActionsPolicies :: Maybe (HashMap Text ActionsPolicy)
   } deriving (Show)
 $(deriveJSON defaultOptions{fieldLabelModifier = camel . drop (length "OrgSettings")} ''OrgSettings)
