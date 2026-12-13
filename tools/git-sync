@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 
+if git rev-parse --verify --quiet refs/heads/master >/dev/null; then
+  MAIN=master
+elif git rev-parse --verify --quiet refs/heads/main >/dev/null; then
+  MAIN=main
+else
+  echo "There is no master or main branch." >&2
+  exit 1
+fi
+
 REMOTE=""
-BRANCH="${1-master}"
+BRANCH="${1-$MAIN}"
 
 if (echo "$BRANCH" | grep ':' >/dev/null); then
   REMOTE="$(echo "$BRANCH" | grep -o '^[^:]*')"
@@ -17,24 +26,24 @@ case "$BRANCH" in
     BRANCH=$(git rev-parse --abbrev-ref HEAD)
     ;;
 
-  master)
+  "$MAIN")
     git fetch upstream
-    git checkout master
-    git merge upstream/master
+    git checkout "$MAIN"
+    git merge "upstream/$MAIN"
     git push
     exit 0
     ;;
 
   *)
-    if [ -n "$REMOTE" ] && ! (git branch | grep "^..$BRANCH\$" >/dev/null); then
+    if [ "$REMOTE" != "" ] && ! (git branch | grep "^..$BRANCH\$" >/dev/null); then
       git checkout --track "$REMOTE/$BRANCH"
     else
       git checkout "$BRANCH"
     fi
-    git rebase upstream/master
+    git rebase "upstream/$MAIN"
     ;;
 esac
 
 git push --force
-git checkout master
+git checkout "$MAIN"
 git branch -d "$BRANCH"

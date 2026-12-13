@@ -12,6 +12,8 @@ restylers:
       image: ghcr.io/toktok/restyler-prettier:v3.9.10-6
   - reorder-python-imports:
       image: ghcr.io/toktok/restyler-reorder-python-imports:v3.19.0
+  - shellcheck:
+      image: ghcr.io/toktok/restyler-shellcheck:v0.11.0
   - shellharden:
       image: ghcr.io/toktok/restyler-shellharden:v4.3.2
   - shfmt:

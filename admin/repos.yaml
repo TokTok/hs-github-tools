@@ -645,6 +645,31 @@ hs-happy-arbitrary:
           - "build / stack"
           - "checks / check-release"
 
+hs-hic:
+  editRepo:
+    <<: *editRepo
+    name: hs-hic
+    description: High-level C static analysis and type checker
+    topics: c, haskell, static-analysis
+
+  labels: *labels
+  rulesets: *rulesets
+  branches:
+    "master":
+      <<: *branchProtection
+      required_status_checks:
+        strict: true
+        contexts:
+          # Common
+          - "Milestone Check"
+          - "code-review/reviewable"
+          - "common / buildifier"
+          - "common / restyled"
+          - "release / update_release_draft"
+          # Custom
+          - "build / stack"
+          - "checks / check-release"
+
 hs-msgpack-arbitrary:
   editRepo:
     <<: *editRepo
